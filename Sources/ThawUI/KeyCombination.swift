@@ -56,7 +56,8 @@ extension KeyCombination {
         return reservedKeyCombinations(fromSymbolicHotkeys: reservedHotkeys)
     }
 
-    /// The enabled entries of the system's list of symbolic hotkeys. Anything else in the list is skipped.
+    /// The enabled entries of the system's list of symbolic hotkeys. Anything else in the list is skipped, and so is
+    /// an entry that needs Globe: a combination can't hold Globe, so it would wrongly match the keys without it.
     static func reservedKeyCombinations(fromSymbolicHotkeys hotkeys: [Any]) -> [KeyCombination] {
         hotkeys.compactMap { element in
             guard
@@ -64,11 +65,24 @@ extension KeyCombination {
             else {
                 return nil
             }
+            let key = KeyCode(rawValue: keyCode)
+            guard modifiers & kEventKeyModifierFnMask == 0 || key.reportsFnOnEveryPress else {
+                return nil
+            }
             return KeyCombination(
-                key: KeyCode(rawValue: keyCode),
+                key: key,
                 modifiers: Modifiers(carbonFlags: modifiers)
             )
         }
+    }
+}
+
+private nonisolated extension KeyCode {
+    /// Whether macOS sets the Fn flag on every press of the key, as it does for the arrows, the function row and the
+    /// navigation block. On those keys a system shortcut's Fn flag belongs to the key; on any other it means Globe.
+    var reportsFnOnEveryPress: Bool {
+        let event = CGEvent(keyboardEventSource: CGEventSource(stateID: .privateState), virtualKey: CGKeyCode(truncatingIfNeeded: rawValue), keyDown: true)
+        return event?.flags.contains(.maskSecondaryFn) == true
     }
 }
 

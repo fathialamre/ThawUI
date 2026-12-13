@@ -239,4 +239,28 @@ struct KeyCombinationTests {
         let reserved = KeyCombination.reservedKeyCombinations(fromSymbolicHotkeys: [enabled, disabled, incomplete, "not a hotkey"])
         #expect(reserved == [KeyCombination(key: .space, modifiers: .command)])
     }
+
+    private static let controlF = KeyCombination(key: .f, modifiers: .control)
+
+    /// Whether a recorded combination counts as reserved when the system's list holds one enabled shortcut.
+    private func refuses(_ recorded: KeyCombination, systemKey: KeyCode, systemModifiers: Int) -> Bool {
+        KeyCombination.reservedKeyCombinations(fromSymbolicHotkeys: [
+            [kHISymbolicHotKeyEnabled: true, kHISymbolicHotKeyCode: systemKey.rawValue, kHISymbolicHotKeyModifiers: systemModifiers],
+        ]).contains(recorded)
+    }
+
+    @Test("A system shortcut that needs Globe leaves the same keys without Globe free")
+    func globeShortcutLeavesPlainKeysFree() {
+        #expect(!refuses(Self.controlF, systemKey: .f, systemModifiers: controlKey | kEventKeyModifierFnMask))
+    }
+
+    @Test("A system shortcut without Globe refuses the same keys")
+    func plainShortcutRefuses() {
+        #expect(refuses(Self.controlF, systemKey: .f, systemModifiers: controlKey))
+    }
+
+    @Test("A key that reports Fn on every press still matches its system shortcuts", arguments: [KeyCode.upArrow, .f2])
+    func inherentFnStillRefuses(key: KeyCode) {
+        #expect(refuses(KeyCombination(key: key, modifiers: .control), systemKey: key, systemModifiers: controlKey | kEventKeyModifierFnMask))
+    }
 }
