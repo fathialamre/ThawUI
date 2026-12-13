@@ -34,6 +34,10 @@ public enum ThawHUD {
     /// The fade-out, kept under Reduce Motion since only opacity changes.
     public static let fadeDuration: TimeInterval = 0.15
 
+    /// Clear space between the capsule and its panel's edges. Liquid Glass draws the capsule's rim just outside its
+    /// shape, and SwiftUI can snap the capsule flush against an edge, where the panel would cut the rim off.
+    static let rimMargin: CGFloat = 2
+
     /// Counts shows, so a fade that ends after a newer show leaves that one up.
     private static var showCount = 0
 
@@ -65,7 +69,7 @@ public enum ThawHUD {
             panel.animator().alphaValue = 1
         }
 
-        let host = NSHostingView(rootView: ThawHUDCard(symbol: symbol, text: text, tint: tint))
+        let host = NSHostingView(rootView: ThawHUDCard(symbol: symbol, text: text, tint: tint).padding(rimMargin))
         // Only this function sizes the panel. A hosting view that is the panel's content view also resizes the
         // panel after each layout pass, and for some text widths the two never agree: AppKit gives up the
         // constraint pass and raises an uncaught exception. So the view is measured, then hosted inside a plain
@@ -76,8 +80,11 @@ public enum ThawHUD {
         host.autoresizingMask = [.width, .height]
         container.addSubview(host)
         panel.contentView = container
-        // Whole points, so the panel and its content agree on one size.
-        let frame = placement.frame(fitting: fitted, screenFrame: screen.frame, menuBarHeight: menuBarHeight(screen)).integral
+        // Placed by the capsule's size, with the margin outside it. Whole points, so the panel and its content agree on one size.
+        let capsule = CGSize(width: fitted.width - 2 * rimMargin, height: fitted.height - 2 * rimMargin)
+        let frame = placement.frame(fitting: capsule, screenFrame: screen.frame, menuBarHeight: menuBarHeight(screen))
+            .insetBy(dx: -rimMargin, dy: -rimMargin)
+            .integral
         panel.setFrame(frame, display: true)
         // A confirmation often arrives while another app is in front.
         panel.orderFrontRegardless()
@@ -136,7 +143,7 @@ public enum ThawHUD {
 }
 
 /// An optional symbol beside text, on panel glass so it doesn't read as an OS alert.
-private struct ThawHUDCard: View {
+struct ThawHUDCard: View {
     let symbol: String?
     let text: LocalizedStringResource
     let tint: Color?

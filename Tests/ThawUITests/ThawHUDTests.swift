@@ -6,6 +6,7 @@
 //  Licensed under the GNU GPLv3
 
 import AppKit
+import SwiftUI
 import Testing
 @testable import ThawUI
 
@@ -27,7 +28,7 @@ struct ThawHUDTests {
         ThawHUD.show(symbol: "moon", text: "Zen on", on: screen, placement: .leading)
         let shown = hudPanels().filter { !before.contains(ObjectIdentifier($0)) }
         let panel = try #require(shown.first)
-        let frame = panel.frame
+        let frame = panel.frame.insetBy(dx: ThawHUD.rimMargin, dy: ThawHUD.rimMargin)
         ThawHUD.dismiss()
 
         #expect(frame.minX == screen.frame.minX + ThawHUDPlacement.edgeInset)
@@ -72,6 +73,29 @@ struct ThawHUDTests {
         #expect(panel.frame == shown, "nothing but show() resized the panel")
     }
 
+    @Test("The panel leaves a point around the capsule, where Liquid Glass draws the capsule's rim")
+    func leavesRoomForTheRim() throws {
+        let screen = try #require(NSScreen.screens.first)
+        let text: LocalizedStringResource = "Microphone on: com.example.helper"
+        ThawHUD.dismiss()
+        let before = Set(hudPanels().map(ObjectIdentifier.init))
+        defer { ThawHUD.dismiss() }
+
+        ThawHUD.show(symbol: "mic.fill", text: text, on: screen)
+        let panel = try #require(hudPanels().first { !before.contains(ObjectIdentifier($0)) })
+        let room = try #require(panel.contentView).bounds.size
+
+        // Measured in a window on the same screen, where the capsule rounds to that screen's pixels.
+        let capsule = NSHostingView(rootView: ThawHUDCard(symbol: "mic.fill", text: text, tint: nil))
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: room), styleMask: .borderless, backing: .buffered, defer: false, screen: screen)
+        window.isReleasedWhenClosed = false
+        window.contentView = capsule
+        let laidOut = capsule.fittingSize
+
+        #expect(room.height - laidOut.height >= 2, "room above and below")
+        #expect(room.width - laidOut.width >= 2, "room on either side")
+    }
+
     @Test("A second capsule reuses the panel instead of stacking another")
     func reusesPanel() throws {
         let screen = try #require(NSScreen.screens.first)
@@ -81,7 +105,7 @@ struct ThawHUDTests {
         ThawHUD.show(symbol: "eye", text: "Hidden items shown", on: screen)
         ThawHUD.show(symbol: "eye.slash", text: "Hidden items hidden", on: screen, placement: .trailing)
         let shown = hudPanels().filter { !before.contains(ObjectIdentifier($0)) }
-        let frame = shown.first?.frame
+        let frame = shown.first?.frame.insetBy(dx: ThawHUD.rimMargin, dy: ThawHUD.rimMargin)
         ThawHUD.dismiss()
 
         #expect(shown.count == 1)
@@ -99,7 +123,7 @@ struct ThawHUDTests {
         let before = Set(hudPanels().map(ObjectIdentifier.init))
 
         ThawHUD.show(text: LocalizedStringResource(stringLiteral: String(repeating: "A long sentence. ", count: 200)), on: screen)
-        let frame = try #require(hudPanels().first { !before.contains(ObjectIdentifier($0)) }?.frame)
+        let frame = try #require(hudPanels().first { !before.contains(ObjectIdentifier($0)) }?.frame.insetBy(dx: ThawHUD.rimMargin, dy: ThawHUD.rimMargin))
         ThawHUD.dismiss()
 
         #expect(frame.width <= screen.frame.width - 2 * ThawHUDPlacement.edgeInset)
