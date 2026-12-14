@@ -314,7 +314,7 @@ final class KeyCapture {
 
 /// The style shared by the recorder's two halves, which round off the outer
 /// end of the control and leave the inner end square.
-private struct SegmentButtonStyle: ButtonStyle {
+struct SegmentButtonStyle: ButtonStyle {
     /// Half the control's height, so the outer ends are round like the capsule buttons.
     static let outerRadius: CGFloat = 12
     /// The end of the control a segment sits at.
@@ -326,12 +326,19 @@ private struct SegmentButtonStyle: ButtonStyle {
     var side: Side
     var isHighlighted: Bool
 
+    @Environment(\.layoutDirection) private var layoutDirection
+
+    /// Whether a segment rounds its left edge. The segment draws left to right (see makeBody), so its
+    /// side becomes a physical edge here: in right-to-left the leading segment sits on the right.
+    static func roundsLeftEdge(_ side: Side, in direction: LayoutDirection) -> Bool {
+        (side == .leading) == (direction == .leftToRight)
+    }
+
     private var outline: some InsettableShape {
         let r = Self.outerRadius
-        let radii = switch side {
-        case .leading: RectangleCornerRadii(topLeading: r, bottomLeading: r)
-        case .trailing: RectangleCornerRadii(bottomTrailing: r, topTrailing: r)
-        }
+        let radii = Self.roundsLeftEdge(side, in: layoutDirection)
+            ? RectangleCornerRadii(topLeading: r, bottomLeading: r)
+            : RectangleCornerRadii(bottomTrailing: r, topTrailing: r)
         return UnevenRoundedRectangle(cornerRadii: radii, style: .continuous)
     }
 
@@ -346,9 +353,13 @@ private struct SegmentButtonStyle: ButtonStyle {
                 configuration.label
                     .lineLimit(1)
                     .foregroundStyle(.primary)
+                    .environment(\.layoutDirection, layoutDirection)
             }
             .thawGlass(.control, in: borderShape)
             .contentShape([.interaction, .focusEffect], borderShape)
             .thawAnimation(ThawMotion.quick, value: isFilled, reduced: .fade)
+            // The outline already names the physical edge. Liquid Glass would mirror the shape again in
+            // right-to-left, so the segment draws left to right; the label keeps the real direction.
+            .environment(\.layoutDirection, .leftToRight)
     }
 }

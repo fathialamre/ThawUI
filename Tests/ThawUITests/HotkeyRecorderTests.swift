@@ -215,4 +215,13 @@ struct HotkeyRecorderTests {
         capture.consider(KeyCombination(key: .escape, modifiers: []))
         #expect(spoken == ["Press keys"])
     }
+
+    @Test("Each segment rounds the outer end of the control, in either layout direction")
+    func segmentsRoundTheOuterEnd() {
+        #expect(SegmentButtonStyle.roundsLeftEdge(.leading, in: .leftToRight))
+        #expect(!SegmentButtonStyle.roundsLeftEdge(.trailing, in: .leftToRight))
+        // Right-to-left puts the leading segment on the right, so it rounds its right edge.
+        #expect(!SegmentButtonStyle.roundsLeftEdge(.leading, in: .rightToLeft))
+        #expect(SegmentButtonStyle.roundsLeftEdge(.trailing, in: .rightToLeft))
+    }
 }
